@@ -40,7 +40,8 @@ curl --noproxy '*' -sI --max-time 4 \
 **唯一合格判据**：
 - HTTP 状态为 **`400 Bad Request`** 且响应头包含 **`sec-websocket-version: 13`**（代表已成功穿透 Cloudflare 边缘节点直达 VPS 上的 Xray WebSocket 处理器）。
 - `curl` 返回 `35`（TLS RST）、`28`（超时）或 HTTP `403` 的候选 IP 一律剔除。
-- 常见候选测试段：`104.21.16.1`、`104.21.32.1`、`104.21.64.1`、`104.21.96.1`、`162.159.135.42`、`172.67.x.x`。
+- **跨网段分散原则（防单段连坐失效）**：严禁把 5 个优选 IP 全选在同一 `/16` 网段（例如全选 `104.21.x.1`），否则运营商晚高峰对该段限流会导致所有 CDN 节点同时超时。必须分散至不同网段（如 `104.21.x.x`、`162.159.x.x`、`172.64.x.x`、`104.18.x.x` 与大站优选域名如 `icook.hk`）。
+- **开启 0-RTT Early Data 与客户端保活**：WS 路径启用 `ed=2048`（`max-early-data: 2048` + `Sec-WebSocket-Protocol`），客户端配置 `tcp_keep_alive: "30s"`（sing-box）或 `keep-alive-interval: 25`（Mihomo），探活间隔缩紧至 `25s–30s`（`tolerance: 30`）。
 
 ---
 

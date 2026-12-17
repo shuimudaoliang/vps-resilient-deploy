@@ -53,3 +53,16 @@
 
 - **直连节点**（REALITY / Hysteria2）无需优选 IP；仅 Cloudflare CDN 节点受三网路由差异影响。
 - 使用私有 Cloudflare Worker 订阅时，在客户端点击**「更新订阅」**即可按新网络的 ASN 自动重排优选顺序；若挂着代理更新想强制指定国内运营商，在订阅 URL 后追加 `&isp=CMCC` / `&isp=CT` / `&isp=CU`，或用 `&ips=<IP1>,<IP2>` 临时注入本地 `CloudflareST` 测出的极速 IP。
+
+---
+
+## 6. Cloudflare CDN 长连接“用着用着突然断流”（服务端健康无重启）
+
+**根因**：
+1. Cloudflare 边缘对无心跳的 WebSocket 连接会在约 100 秒空闲后主动断开，叠加国内移动（AS9808）激进 NAT 会话回收。
+2. 优选 IP 集中在单一网段或社区动态优选域名失效，晚高峰整段限流时同时超时。
+
+**标准修复**：
+1. 服务端 Xray `wsSettings` 启用 `"heartbeatPeriod": 25`，`sockopt` 启用 `"tcpKeepAliveInterval": 30`、`"tcpKeepAliveIdle": 60`、`"tcpNoDelay": true`、`"trustedXForwardedFor": ["X-Forwarded-For"]`。
+2. 客户端与订阅 Worker 启用 WS `ed=2048` 0-RTT、`tcp_keep_alive: "30s"`，优选池严格分散至 5 个不同网段（`104.21` / `162.159` / `172.64` / `104.18` + 大站域名），并将 `urltest` / `fallback` 探活周期缩短至 `25s–30s`。
+

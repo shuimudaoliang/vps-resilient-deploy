@@ -190,7 +190,14 @@ chmod 600 /etc/xray/key.pem && chmod 644 /etc/xray/cert.pem
         },
         "wsSettings": {
           "path": "/ws-<RANDOM_HEX_16>",
-          "headers": { "Host": "<SUBDOMAIN>" }
+          "headers": { "Host": "<SUBDOMAIN>" },
+          "heartbeatPeriod": 25
+        },
+        "sockopt": {
+          "tcpKeepAliveInterval": 30,
+          "tcpKeepAliveIdle": 60,
+          "tcpNoDelay": true,
+          "trustedXForwardedFor": ["X-Forwarded-For"]
         }
       },
       "sniffing": { "enabled": true, "destOverride": ["http", "tls", "quic"] }
@@ -207,6 +214,11 @@ chmod 600 /etc/xray/key.pem && chmod 644 /etc/xray/cert.pem
       "streamSettings": {
         "network": "tcp",
         "security": "reality",
+        "sockopt": {
+          "tcpKeepAliveInterval": 30,
+          "tcpKeepAliveIdle": 60,
+          "tcpNoDelay": true
+        },
         "realitySettings": {
           "show": false,
           "dest": "<BEST_SNI>:443",
