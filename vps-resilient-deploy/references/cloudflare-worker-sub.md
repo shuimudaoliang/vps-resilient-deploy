@@ -49,9 +49,11 @@ curl --noproxy '*' -sI --max-time 4 \
 
 - 部署到用户自己的 Cloudflare Workers（免费额度 10 万次/天），绑定独立子域名（如 `sub.<ZONE_DOMAIN>`）。
 - **鉴权与隐私**：通过 32 位高熵随机路径 `/<SUB_TOKEN>` 访问，错误路径一律返回 `404`；响应头附带 `Cache-Control: no-store` 与 `X-Robots-Tag: noindex`。
-- **动态优选机制**：
-  - 通过 `request.cf.asn` 与 `asOrganization` 自动识别来访运营商（移动 `CMCC` / 电信 `CT` / 联通 `CU` / 海外 `GLOBAL`），按运营商重排优选 IP 与动态优选域名顺序；
-  - 支持 `?isp=CMCC|CT|CU` 手动指定运营商排序；
+- **动态优选机制（必须真正分池，不能只调顺序）**：
+  - 通过 `request.cf.asn` 与 `asOrganization` 自动识别来访运营商（电信 `CT` / 移动 `CMCC` / 联通 `CU` / 海外 `GLOBAL`），**为三网维护差异化专属优选池**（避免把移动网测出的单段 IP 直接塞给电信晚高峰）：
+    - **电信 `CT` 专属池**：优先组合三网智能解析优选域名（如 `cf.090227.xyz`、`cloudflare.182682.xyz`、`www.visa.com.sg`、`time.is`）与高优商业 Anycast 段（`104.16.x.x`、`104.19.x.x`、`104.26.x.x`、`162.159.x.x`）；
+    - **移动 `CMCC` / 联通 `CU` 专属池**：各自维护对应实测低延迟跨网段节点；
+    - **防代理误判**：若用户在开着海外代理时点击更新订阅，Worker 识别到的来源 ASN 会是海外（`GLOBAL`）；因此必须支持 **`?isp=CT|CMCC|CU`** 参数强制锁定目标运营商池，并让 `DEFAULT` 池默认兼顾三网通用节点；
   - 支持 `?ips=1.2.3.4,5.6.7.8` 临时覆盖优选边缘 IP 列表；
   - 支持按 User-Agent 或 `?target=v2ray|clash|singbox` 自动输出四端订阅。
 

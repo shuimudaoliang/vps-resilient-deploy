@@ -52,7 +52,9 @@
 ## 5. 换网络出口后（电信 / 联通 / 移动）优选 IP 变慢怎么办
 
 - **直连节点**（REALITY / Hysteria2）无需优选 IP；仅 Cloudflare CDN 节点受三网路由差异影响。
-- 使用私有 Cloudflare Worker 订阅时，在客户端点击**「更新订阅」**即可按新网络的 ASN 自动重排优选顺序；若挂着代理更新想强制指定国内运营商，在订阅 URL 后追加 `&isp=CMCC` / `&isp=CT` / `&isp=CU`，或用 `&ips=<IP1>,<IP2>` 临时注入本地 `CloudflareST` 测出的极速 IP。
+- 使用私有 Cloudflare Worker 订阅时，在客户端点击**「更新订阅」**即可按新网络的 ASN 自动下发对应运营商的专属优选池；
+- **重要防坑**：若在电信宽带下**开着海外代理**更新订阅，Worker 看到的来源 IP 为海外（`GLOBAL`），不会命中电信 `AS4134` 规则——建议在电信设备订阅链接末尾固定追加 **`?isp=CT`**（移动 `?isp=CMCC`、联通 `?isp=CU`）；
+- 若电信普通 163 宽带晚高峰（20:00–23:30）对 Cloudflare 免费 CDN 普遍限速，优先切换直连 REALITY / 限速 Hysteria2，或在当前电信网本地跑 `CloudflareST` 测出 2–3 个极速 IP 后通过 `&ips=<IP1>,<IP2>` 实时注入订阅。
 
 ---
 
