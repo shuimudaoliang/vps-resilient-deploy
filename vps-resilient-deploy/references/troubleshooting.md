@@ -1,0 +1,55 @@
+# 常见问题与排障速查
+
+## 1. 多条协议同时偶发断连、2–5 分钟后自动恢复（半墙定性）
+
+**排查顺序**：
+1. 先登录 VPS 检查 `ps aux --sort=-%cpu`、`free -h`、`dmesg | grep -i oom`、`systemctl show` 重启次数，排除 OOM 或挖矿木马导致的高负载。
+2. 若服务端健康，在断流瞬间于客户端本机同时执行：
+   ```powershell
+   ping -n 5 <VPS_IP>
+   Test-NetConnection -ComputerName <VPS_IP> -Port 22
+   ```
+3. **判据与处置**：
+   - **ICMP 0% 丢包，但 TCP `22`/`443` 报 `WinError 10053` 或直接超时** → **整机公网 IP 已被动态半墙（周期性全 TCP 黑洞）**。同机堆更多直连协议无效，必须**更换公网 IP（EIP）**或**切换 Cloudflare CDN 线路**。
+   - **半墙期间维护 VPS 的技巧**：若直连 SSH `22` 端口恰逢临时阻断窗口，可通过已验通的 Cloudflare CDN 本地 SOCKS5 端口跳连 `<VPS_IP>:22` 完成维护。
+
+---
+
+## 2. v2rayN 中 Hysteria2 测速显示 `-1`，但 Mihomo 正常
+
+**排查顺序**：
+1. 在服务端执行 `journalctl -u hysteria-server -n 25 --no-pager`，确认是否收到客户端连接包。
+2. 若服务端**完全无连接记录**：
+   - 检查节点编辑页是否已勾选 **跳过证书验证（`allowInsecure`）**（自签证书必选）；
+   - 填写 **`Hysteria 最大带宽 (上传/下载)`**（如 `Up: 50`、`Down: 150`），避免部分版本 `sing-box` 校验空带宽报错；
+   - 确认节点核心类型为 **`sing_box`**（或 `hysteria`），不可用 `Xray`；
+   - **选中该节点按 `Enter` 设为活动服务器**后查看 v2rayN 底部日志栏（混合多核心批量 `Ctrl+R` 测速经常跳过 Hysteria2）。
+
+---
+
+## 3. sing-box 1.13+ / 1.14+ 启动报 `legacy inbound fields removed`
+
+**原因**：`sing-box 1.11` 废弃并在 `1.13` 移除了 `inbounds[].sniff` 字段。
+**修复**：删除 inbound 中的 `sniff` 与 `sniff_override_destination`，改为在 `route.rules` 首位添加 `{"action": "sniff"}`。
+
+---
+
+## 4. Windows OpenSSH 与 MobaXterm 禁用密码后的登录问题
+
+- **Windows OpenSSH 报 `Bad owner or permissions on ~/.ssh/config`**：
+  ```powershell
+  icacls "$env:USERPROFILE\.ssh\config" /inheritance:r /grant:r "${env:USERNAME}:(F)" "SYSTEM:(F)"
+  ```
+- **重装系统后报 `REMOTE HOST IDENTIFICATION HAS CHANGED`**：
+  ```powershell
+  ssh-keygen -R <VPS_IP>
+  ```
+- **MobaXterm 无法再用密码登录**：
+  打开 Session settings → **Advanced SSH settings** → 勾选 **`Use private key`** → 选择本机私钥 `C:\Users\<USERNAME>\.ssh\id_rsa`（如需绕过半墙，在 **Network settings** 中选 `Socks5` → `127.0.0.1:7890`）。
+
+---
+
+## 5. 换网络出口后（电信 / 联通 / 移动）优选 IP 变慢怎么办
+
+- **直连节点**（REALITY / Hysteria2）无需优选 IP；仅 Cloudflare CDN 节点受三网路由差异影响。
+- 使用私有 Cloudflare Worker 订阅时，在客户端点击**「更新订阅」**即可按新网络的 ASN 自动重排优选顺序；若挂着代理更新想强制指定国内运营商，在订阅 URL 后追加 `&isp=CMCC` / `&isp=CT` / `&isp=CU`，或用 `&ips=<IP1>,<IP2>` 临时注入本地 `CloudflareST` 测出的极速 IP。
