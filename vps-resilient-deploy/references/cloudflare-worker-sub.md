@@ -41,7 +41,8 @@ curl --noproxy '*' -sI --max-time 4 \
 - HTTP 状态为 **`400 Bad Request`** 且响应头包含 **`sec-websocket-version: 13`**（代表已成功穿透 Cloudflare 边缘节点直达 VPS 上的 Xray WebSocket 处理器）。
 - `curl` 返回 `35`（TLS RST）、`28`（超时）或 HTTP `403` 的候选 IP 一律剔除。
 - **跨网段分散原则（防单段连坐失效）**：严禁把 5 个优选 IP 全选在同一 `/16` 网段（例如全选 `104.21.x.1`），否则运营商晚高峰对该段限流会导致所有 CDN 节点同时超时。必须分散至不同网段（如 `104.21.x.x`、`162.159.x.x`、`172.64.x.x`、`104.18.x.x` 与大站优选域名如 `icook.hk`）。
-- **开启 0-RTT Early Data 与客户端保活**：WS 路径启用 `ed=2048`（`max-early-data: 2048` + `Sec-WebSocket-Protocol`），客户端配置 `tcp_keep_alive: "30s"`（sing-box）或 `keep-alive-interval: 25`（Mihomo），探活间隔缩紧至 `25s–30s`（`tolerance: 30`）。
+- **慎用 `?ed=2048`（默认保持纯净 WS 路径）**：在 `Xray-core` + Cloudflare CDN 实测中，盲目附加 `?ed=2048` / `max-early-data: 2048` 容易触发握手回退，使首包延迟翻倍；默认应保持纯净 `/ws-<hex>` 路径，仅在目标客户端 A/B 实测确认更快时才启用。客户端保留 `tcp_keep_alive: "30s"`（sing-box）或 `keep-alive-interval: 25`（Mihomo），探活间隔缩紧至 `25s–30s`（`tolerance: 30`）。
+- **非 443 CF 端口不能绕过 IP 级 TLS RST**：若某 CF 边缘 IP 在 `443` 端口返回 `RC=35`，其 `2053`/`2083`/`2087`/`2096`/`8443` 端口通常同样被 RST，应直接轮换干净网段 IP，不要浪费时间切端口。
 
 ---
 

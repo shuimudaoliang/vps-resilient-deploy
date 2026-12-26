@@ -66,5 +66,14 @@
 
 **标准修复**：
 1. 服务端 Xray `wsSettings` 启用 `"heartbeatPeriod": 25`，`sockopt` 启用 `"tcpKeepAliveInterval": 30`、`"tcpKeepAliveIdle": 60`、`"tcpNoDelay": true`、`"trustedXForwardedFor": ["X-Forwarded-For"]`。
-2. 客户端与订阅 Worker 启用 WS `ed=2048` 0-RTT、`tcp_keep_alive: "30s"`，优选池严格分散至 5 个不同网段（`104.21` / `162.159` / `172.64` / `104.18` + 大站域名），并将 `urltest` / `fallback` 探活周期缩短至 `25s–30s`。
+2. 客户端与订阅 Worker 保持纯净 WS 路径（**勿盲开 `?ed=2048`**，避免握手延迟翻倍），启用 `tcp_keep_alive: "30s"`，优选池严格分散至 5–6 个不同网段，并将 `urltest` / `fallback` 探活周期缩短至 `25s–30s`。
+
+---
+
+## 7. 订阅中全部 Cloudflare 节点返回 `-1`，仅直连 REALITY 正常
+
+**排查与处置**：
+1. 在本机直连（`--noproxy '*'`）批量探测当前优选池边缘 IP 是否在 ~250ms 返回 `RC=35`（TLS RST），以快速区分「边缘 IP 批次被运营商 RST」与「VPS/Xray 故障」。
+2. **不要尝试换 Cloudflare 非 443 端口**（`2053`/`2083`/`2087`/`2096`/`8443` 实测同样被 IP 级 RST）。
+3. 立即跨网段重筛响应头含 `sec-websocket-version: 13` 的 6 个干净边缘 IP/域名；应急可直接在订阅链接末尾追加 `?ips=<IP1>,<IP2>,...` 零改动生效，随后更新 Worker 默认池并同步本地配置。
 
